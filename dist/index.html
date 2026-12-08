@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2c1b28">
+  <meta name="description" content="Explora el cacao de Miaro en grano, nibs, pasta, polvo y cascarilla. Encuentra el formato para tu próxima receta.">
+  <title>Miaro | Cacao puro y artesanal</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="assets/icon.png" type="image/png">
+  <script src="catalog.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#contenido" data-i="skip">Ir al contenido</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="wordmark" href="#inicio" aria-label="Miaro">miaro<span>✳</span></a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="navigation" data-i="menu">Menú</button>
+      <nav id="navigation" aria-label="Navegación principal">
+        <a href="#productos" data-i="navProducts">Productos</a>
+        <a href="#origen" data-i="navStory">Del árbol a la taza</a>
+        <a href="#galeria" data-i="navGallery">Galería</a>
+        <a href="#blog" data-i="navJournal">Blog</a>
+      </nav>
+      <div class="header-actions">
+        <button class="language" type="button" id="language" lang="en" aria-label="View in English">EN</button>
+        <a class="pill compact" href="#contacto" data-i="navContact">Pedidos</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="contenido" tabindex="-1">
+    <section class="hero" id="inicio" aria-labelledby="heading">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="hero-tag" data-i="heroTag">Perú y su cacao</p>
+          <h1 id="heading" data-i="heroTitle">Cacao puro<br> y artesanal.</h1>
+          <p class="hero-intro" data-i="heroIntro">Del grano entero al chocolate caliente. Explora el cacao en distintos formatos para cocinar, infusionar y disfrutar.</p>
+          <div class="hero-actions">
+            <a class="pill bright" href="#productos" data-i="heroProducts">Explorar productos</a>
+            <a class="underlink" href="#origen" data-i="heroStory">Conoce el cacao</a>
+          </div>
+        </div>
+        <figure class="hero-photo">
+          <img src="assets/mazorcas.webp" srcset="assets/mazorcas-movil.webp 520w, assets/mazorcas.webp 960w" sizes="(max-width: 760px) 96vw, 48vw" width="960" height="1440" fetchpriority="high" alt="Mazorca de cacao abierta, rodeada de granos y hojas" data-alt="heroAlt">
+          <figcaption>Theobroma cacao</figcaption>
+        </figure>
+      </div>
+    </section>
+    <section class="catalog section" id="productos" aria-labelledby="catalog-title">
+      <div class="wrap">
+        <div class="section-heading catalog-heading">
+          <h2 id="catalog-title" data-i="productsTitle">Elige tu cacao</h2>
+          <p data-i="productsIntro">Encuentra el formato para lo que quieres preparar.</p>
+        </div>
+        <div class="filters" role="group" aria-label="Filtrar productos" id="filters"></div>
+        <div class="product-grid" id="products"></div>
+        <noscript><p>Activa JavaScript para explorar el catálogo de cacao.</p></noscript>
+      </div>
+    </section>
+    <section class="story section" id="origen" aria-labelledby="story-title">
+      <div class="wrap story-grid">
+        <img src="assets/arbol.webp" alt="Mazorcas de cacao creciendo sobre el tronco" data-alt="treeAlt" width="508" height="1024" loading="lazy">
+        <div class="story-copy">
+          <h2 id="story-title" data-i="storyTitle">Del árbol a la taza</h2>
+          <p data-i="storyIntro">El sabor del cacao empieza en la mazorca. La fermentación y el secado desarrollan sus aromas, y el tostado aporta notas que reconocemos en el chocolate.</p>
+          <p data-i="storyMore">El mismo grano puede triturarse en nibs, molerse hasta formar una pasta o convertirse en cacao en polvo. La cascarilla del tostado también se puede aprovechar en infusiones.</p>
+          <a class="underlink" href="#blog" data-i="storyLink">Leer las guías</a>
+        </div>
+      </div>
+    </section>
+    <section class="section gallery" id="galeria" aria-labelledby="gallery-title">
+      <div class="wrap">
+        <div class="section-heading"><h2 id="gallery-title" data-i="galleryTitle">El cacao de cerca</h2></div>
+        <div id="gallery" class="gallery-grid"></div>
+      </div>
+    </section>
+    <section class="section journal" id="blog" aria-labelledby="journal-title">
+      <div class="wrap">
+        <div class="section-heading"><h2 id="journal-title" data-i="journalTitle">Guías y recetas</h2></div>
+        <div id="journal" class="journal-grid"></div>
+      </div>
+    </section>
+    <section class="section contact" id="contacto" aria-labelledby="contact-title">
+      <div class="wrap contact-grid">
+        <div>
+          <h2 id="contact-title" data-i="contactTitle">Prepara tu pedido</h2>
+          <p data-i="contactIntro">Elige un producto y una cantidad para armar tu consulta.</p>
+          <p class="contact-note" data-i="contactNote">Puedes copiar el borrador. El canal de atención de Miaro está pendiente de confirmación.</p>
+        </div>
+        <form id="order-form">
+          <div class="fields">
+            <label><span data-i="productLabel">Producto</span><select id="order-product" name="product" required></select></label>
+            <label><span data-i="amountLabel">Cantidad en kg</span><input id="order-amount" name="amount" type="number" inputmode="decimal" min="0.01" max="9999" step="0.01" required value="1"></label>
+          </div>
+          <label id="order-notes-label"><span data-i="notesLabel">Detalle adicional (opcional)</span><textarea id="order-notes" name="notes" rows="2" maxlength="500"></textarea></label>
+          <button class="pill bright" type="submit" data-i="draftButton">Preparar borrador</button>
+          <div id="draft" class="draft" hidden>
+            <label><span data-i="draftLabel">Borrador del pedido</span><textarea id="draft-text" rows="4" readonly></textarea></label>
+            <button type="button" class="pill compact" id="copy" data-i="copy">Copiar borrador</button>
+            <a id="whatsapp" class="pill bright compact" target="_blank" rel="noopener" data-i="send" hidden>Enviar por WhatsApp</a>
+            <span id="copy-status" role="status"></span>
+          </div>
+        </form>
+      </div>
+    </section>
+    <section class="section faq" id="preguntas" aria-labelledby="faq-title">
+      <div class="wrap faq-grid">
+        <h2 id="faq-title" data-i="faqTitle">Preguntas frecuentes</h2>
+        <div id="faq-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap footer-inner">
+      <a class="wordmark" href="#inicio" aria-label="Miaro">miaro<span>✳</span></a>
+      <p data-i="footerText">Cacao puro y artesanal</p>
+      <a href="#preguntas" data-i="footerFaq">Preguntas frecuentes</a>
+    </div>
+  </footer>
+  <dialog id="detail" aria-labelledby="detail-title">
+    <form method="dialog" class="close-form"><button type="submit" class="dialog-close" data-i="close">Cerrar</button></form>
+    <div id="detail-body"></div>
+  </dialog>
+</body>
+</html>
