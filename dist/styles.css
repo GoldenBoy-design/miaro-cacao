@@ -155,6 +155,11 @@ dialog p + p, dialog p + a { margin-top: .75rem; }
   .dialog-product { grid-template-columns: 1fr; }
   .dialog-product img { max-height: 14rem; object-fit: cover; }
 }
+@media (max-width: 360px) {
+  .header-inner { gap: .4rem; }
+  .header-inner .wordmark { font-size: 2.2rem; }
+  .header-actions .pill { padding-inline: .6rem; }
+}
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .product-image img { transition: none; }
