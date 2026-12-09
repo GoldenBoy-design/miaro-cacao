@@ -5,7 +5,7 @@ const centsPerKm = 100;
 const radiusMeters = 45000;
 const quoteValidity = 15 * 60 * 1000;
 const paymentRoot = 'https://api.mercadopago.com/v1/orders';
-const shopOrigin = 'https://miaro-cacao.alfredbazan6.workers.dev';
+const shopOrigin = 'https://miaro-cacao.pages.dev';
 const merchantEmail = 'alfredbazan6@gmail.com';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 

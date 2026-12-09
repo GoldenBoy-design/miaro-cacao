@@ -27,6 +27,25 @@ let cart = restoreCart();
 let currentDraft;
 let verifiedDelivery;
 let carouselIndex = 0;
+let heroSlideIndex = 0;
+let heroTimer;
+
+function showHeroSlide(index) {
+  const slides = document.querySelectorAll('#hero-slides .hero-slide');
+  const dots = document.querySelectorAll('#hero-dots .hero-dot');
+  if (!slides.length) return;
+  heroSlideIndex = ((index % slides.length) + slides.length) % slides.length;
+  slides.forEach((s, i) => s.classList.toggle('active', i === heroSlideIndex));
+  dots.forEach((d, i) => {
+    d.classList.toggle('active', i === heroSlideIndex);
+    d.setAttribute('aria-selected', String(i === heroSlideIndex));
+  });
+}
+
+function startHeroAutoplay() {
+  clearInterval(heroTimer);
+  heroTimer = setInterval(() => showHeroSlide(heroSlideIndex + 1), 5500);
+}
 
 function word(key) {
   return shopWords[language][key];
@@ -524,6 +543,15 @@ el('carousel-dots')?.addEventListener('click', (event) => {
   const dot = event.target.closest('[data-slide]');
   if (dot) scrollCarouselTo(Number(dot.dataset.slide));
 });
+el('hero-prev')?.addEventListener('click', () => { showHeroSlide(heroSlideIndex - 1); startHeroAutoplay(); });
+el('hero-next')?.addEventListener('click', () => { showHeroSlide(heroSlideIndex + 1); startHeroAutoplay(); });
+el('hero-dots')?.addEventListener('click', (event) => {
+  const dot = event.target.closest('[data-hero-slide]');
+  if (dot) { showHeroSlide(Number(dot.dataset.heroSlide)); startHeroAutoplay(); }
+});
+el('hero-carousel')?.addEventListener('mouseenter', () => clearInterval(heroTimer));
+el('hero-carousel')?.addEventListener('mouseleave', startHeroAutoplay);
+startHeroAutoplay();
 el('video-grid')?.addEventListener('click', (event) => {
   const poster = event.target.closest('.video-poster');
   if (!poster) return;

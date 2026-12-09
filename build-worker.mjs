@@ -9,12 +9,12 @@ const prices = Object.fromEntries(catalog.flatMap((product) =>
 const types = {
   js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', html: 'text/html; charset=utf-8',
   txt: 'text/plain; charset=utf-8', xml: 'application/xml; charset=utf-8',
-  webp: 'image/webp', png: 'image/png', woff2: 'font/woff2'
+  webp: 'image/webp', jpg: 'image/jpeg', png: 'image/png', woff2: 'font/woff2'
 };
 const paths = [
   ...readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name),
   ...readdirSync(new URL('assets/', root))
-    .filter((file) => /^(?:arbol|secado|taza|mazorcas|grano-seco|tostado-pelado|nibs|pasta|cascarilla)\.webp$|^(?:miaro-|logo-|favicon-|dm-sans|bricolage|leaflet|arte-|taper-|bolsa-(?!pasta))/.test(file))
+    .filter((file) => /^(?:arbol|secado|taza|mazorcas|grano-seco|tostado-pelado|nibs|pasta|cascarilla)\.webp$|^(?:navidad-hero-)|^(?:miaro-|logo-|favicon-|dm-sans|bricolage|leaflet|arte-|taper-|bolsa-(?!pasta))/.test(file))
     .map((file) => 'assets/' + file)
 ];
 const files = Object.fromEntries(paths.filter((file) => types[file.split('.').at(-1)]).map((file) => [

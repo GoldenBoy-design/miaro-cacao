@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://miaro-cacao.alfredbazan6.workers.dev/sitemap.xml
+Sitemap: https://miaro-cacao.pages.dev/sitemap.xml
