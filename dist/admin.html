@@ -239,7 +239,7 @@
         });
         const data = await res.json();
         if (data.ok) {
-          showToast(data.emailSent ? 'Estado actualizado y correo enviado al cliente ✅' : 'Estado actualizado (revisa configuración de Resend)');
+          showToast(data.emailSent ? 'Estado actualizado y correo enviado al cliente ✅' : 'Estado actualizado · Resend requiere dominio verificado para correos externos (' + (data.emailError || 'onboarding@resend.dev') + ')');
           await loadOrders();
         } else {
           showToast('Error al actualizar estado');
