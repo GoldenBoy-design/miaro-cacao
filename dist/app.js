@@ -26,6 +26,7 @@ let language = new URLSearchParams(location.search).get('lang') === 'en' ? 'en' 
 let cart = restoreCart();
 let currentDraft;
 let verifiedDelivery;
+let carouselIndex = 0;
 
 function word(key) {
   return shopWords[language][key];
@@ -105,15 +106,73 @@ function renderProducts() {
   }).join('');
 }
 
+function syncCarouselDots() {
+  const dots = el('carousel-dots');
+  if (!dots) return;
+  [...dots.children].forEach((dot, idx) => {
+    const active = idx === carouselIndex;
+    dot.classList.toggle('active', active);
+    dot.setAttribute('aria-selected', String(active));
+  });
+}
+
+function scrollCarouselTo(index) {
+  const track = el('gallery');
+  if (!track || !track.children.length) return;
+  const maxIndex = track.children.length - 1;
+  carouselIndex = ((index % (maxIndex + 1)) + (maxIndex + 1)) % (maxIndex + 1);
+  const slide = track.children[carouselIndex];
+  if (slide) {
+    track.scrollTo({ left: slide.offsetLeft - track.offsetLeft, behavior: 'smooth' });
+  }
+  syncCarouselDots();
+}
+
+function renderVideos() {
+  const grid = el('video-grid');
+  if (!grid) return;
+  const list = cacaoVideos[language] ?? cacaoVideos.es;
+  grid.innerHTML = list.map((video) => `<article class="video-card">
+    <div class="video-frame" data-video-id="${video.id}" data-video-title="${video.title}">
+      <button type="button" class="video-poster" aria-label="${word('playVideo')}: ${video.title}">
+        <img src="https://i.ytimg.com/vi/${video.id}/hqdefault.jpg" alt="${video.title}" width="480" height="360" loading="lazy">
+        <span class="video-play-btn" aria-hidden="true">▶</span>
+      </button>
+    </div>
+    <div class="video-meta">
+      <span class="video-tag">${video.tag}</span>
+      <h3>${video.title}</h3>
+      <p>${video.summary}</p>
+    </div>
+  </article>`).join('');
+}
+
 function renderReading() {
-  el('gallery').innerHTML = gallery.map((photo, i) => `<button type="button" class="gallery-item" data-gallery="${i}">
-    <img src="assets/${photo.image}.webp" alt="" width="508" height="1024" loading="lazy"><span>${photo[language]}</span>
+  el('gallery').innerHTML = gallery.map((photo, i) => `<button type="button" class="gallery-item carousel-slide" data-gallery="${i}">
+    <img src="assets/${photo.image}.webp" alt="${photo[language]}" width="640" height="480" loading="lazy">
+    <span>${photo[language]}</span>
   </button>`).join('');
+  const dots = el('carousel-dots');
+  if (dots) {
+    dots.innerHTML = gallery.map((photo, i) => `<button type="button" class="carousel-dot${i === carouselIndex ? ' active' : ''}" data-slide="${i}" role="tab" aria-selected="${i === carouselIndex}" aria-label="${photo[language]}"></button>`).join('');
+  }
+  el('carousel-prev')?.setAttribute('aria-label', word('prevSlide'));
+  el('carousel-next')?.setAttribute('aria-label', word('nextSlide'));
+
+  const exportBtn = el('export-whatsapp');
+  if (exportBtn) {
+    const exportMsg = language === 'en'
+      ? 'Hello Miaro, I am interested in wholesale / export Peruvian cacao from Chanchamayo for North America (USA / Canada). Please share product specs and sample kit details.'
+      : 'Hola, Miaro. Me interesa cotizar exportación o compra mayorista de cacao peruano de Chanchamayo (muestras y fichas técnicas).';
+    exportBtn.href = whatsApp(exportMsg);
+  }
+
   el('journal').innerHTML = journal.map((article, i) => {
     const [title, summary] = article[language];
     return `<article class="journal-card"><h3>${title}</h3><p>${summary}</p>
       <button type="button" class="text-link" data-article="${i}" aria-label="${word('read')} · ${title}">${word('read')}</button></article>`;
   }).join('');
+  renderVideos();
   el('faq-list').innerHTML = faq[language].map(([question, answer]) =>
     `<details><summary>${question}</summary><p>${answer}</p></details>`).join('');
 }
@@ -160,7 +219,7 @@ function shippingMethod() {
 }
 
 function quoteCents() {
-  return shippingMethod() === 'lima' && shippingQuote?.expires > Date.now() ? shippingQuote.cents : null;
+  return shippingMethod() === 'lima' && shippingQuote?.validUntil > performance.now() ? shippingQuote.cents : null;
 }
 
 function renderTotals() {
@@ -170,12 +229,57 @@ function renderTotals() {
   el('total').textContent = shipping === null ? money(subtotal()) + ' + ' + (language === 'es' ? 'envío' : 'delivery') : money(subtotal() + shipping);
 }
 
+function renderDeliveryCalendar() {
+  const container = el('delivery-calendar');
+  if (!container) return;
+  let date = limaClock().date;
+  const chips = [];
+  const shortFmt = new Intl.DateTimeFormat(language, { timeZone: 'UTC', day: 'numeric', month: 'short' });
+  const weekdayFmt = new Intl.DateTimeFormat(language, { timeZone: 'UTC', weekday: 'short' });
+  for (let i = 0; i < 5; i++) {
+    const d = new Date(date + 'T00:00:00Z');
+    const unavailable = i < 2;
+    const label = i === 0 ? (language === 'es' ? 'Hoy' : 'Today')
+      : i === 1 ? (language === 'es' ? 'Mañana' : 'Tomorrow')
+      : weekdayFmt.format(d);
+    const num = shortFmt.format(d);
+    chips.push(`<div class="day-chip ${unavailable ? 'unavailable' : 'available'}" aria-label="${label} ${num} · ${unavailable ? (language === 'es' ? 'No disponible' : 'Unavailable') : (language === 'es' ? 'Disponible' : 'Available')}">
+      <span class="day-label">${label}</span>
+      <span class="day-date">${num}</span>
+    </div>`);
+    date = nextDate(date);
+  }
+  container.innerHTML = chips.join('');
+}
+
+function updateShalomWhatsApp() {
+  const link = el('shalom-whatsapp');
+  if (!link) return;
+  const inputs = new FormData(checkoutForm);
+  const value = (key) => String(inputs.get(key) ?? '').trim();
+  const lines = [...cart].map(([id, qty]) => {
+    const { product, grams, cents } = variants.get(id);
+    return `• ${qty} × ${product[language][0]} (${weight(grams)}) · ${money(cents * qty)}`;
+  });
+  const msg = [
+    language === 'es' ? 'Hola, Miaro. Quiero coordinar un envío a provincias por Shalom.' : 'Hello, Miaro. I would like to arrange a Shalom shipment outside Lima.',
+    ...(lines.length ? ['', ...lines, '', word('subtotal') + ': ' + money(subtotal())] : []),
+    ...(value('name') ? ['', word('recipient') + ': ' + value('name')] : []),
+    ...(value('phone') ? [word('phone') + ': ' + value('phone')] : []),
+    ...(value('district') ? [word('region') + ': ' + value('district')] : []),
+    ...(value('address') ? [word('address') + ': ' + value('address')] : []),
+    ...(value('reference') ? [word('reference') + ': ' + value('reference')] : [])
+  ].join('\n');
+  link.href = whatsApp(msg);
+}
+
 function renderMethod() {
   const isLima = shippingMethod() === 'lima';
   el('lima-panel').hidden = !isLima;
   el('provinces-panel').hidden = isLima;
   el('district-caption').textContent = word(isLima ? 'district' : 'region');
-  el('next-day').textContent = word('todayExample') + dateLabel(nextDate(limaClock().date)) + '.';
+  renderDeliveryCalendar();
+  updateShalomWhatsApp();
   renderPaymentOptions();
   renderTotals();
 }
@@ -252,7 +356,7 @@ function prepareReview() {
   const total = shipping === null ? word('totalPending') : money(subtotal() + shipping);
   const message = [
     word('hello') + ' ' + currentDraft.order + '.', '', ...lines, '',
-    word('subtotal') + ': ' + money(subtotal()), freight, word('total') + ': ' + total, word('terms'), '',
+    word('subtotal') + ': ' + money(subtotal()), freight, word('total') + ': ' + total, '',
     word(isLima ? 'lima' : 'provinces'),
     word('recipient') + ': ' + value('name'), word('phone') + ': ' + value('phone'), word('email') + ': ' + value('email'),
     word('address') + ': ' + address + ', ' + district, word('reference') + ': ' + value('reference'),
@@ -370,24 +474,29 @@ cartItems.addEventListener('click', (event) => {
 });
 checkoutForm.addEventListener('change', (event) => {
   if (event.target.name === 'delivery') {
-    resetQuote();
+    deliveryAddressChanged();
     renderMethod();
   }
+  if (['address', 'district'].includes(event.target.name)) deliveryAddressChanged();
 });
 checkoutForm.addEventListener('input', (event) => {
   event.target.setCustomValidity?.('');
-  if (['address', 'district', 'reference'].includes(event.target.name)) resetQuote();
+  if (['address', 'district'].includes(event.target.name)) deliveryAddressChanged(320);
+  if (shippingMethod() === 'provincias') updateShalomWhatsApp();
 });
 checkoutForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (!cart.size || !validateInputs()) return;
   if (shippingMethod() === 'lima' && quoteCents() === null) {
     openDeliveryMap();
-    el('map-status').textContent = word('pinRequired');
-    el('map-picker').scrollIntoView({ block: 'nearest' });
+    if (!el('map-picker').hidden) {
+      if (!quoteRequest && !mapStatus) setMapStatus('pinRequired');
+      el('map-picker').scrollIntoView({ block: 'nearest' });
+      el('delivery-map').focus({ preventScroll: true });
+    }
     return;
   }
-  if (shippingMethod() === 'lima' && gatewayEnabled) await startPayment();
+  if (shippingMethod() === 'lima' && gatewayEnabled && shippingQuote?.id) await startPayment();
   else prepareReview();
 });
 el('copy-order').addEventListener('click', async () => {
@@ -408,6 +517,21 @@ el('gallery').addEventListener('click', (event) => {
   el('detail-body').innerHTML = `<figure class="dialog-photo"><figcaption><h2 id="detail-title">${photo[language]}</h2></figcaption>
     <img src="assets/${photo.image}.webp" alt="${photo[language]}"></figure>`;
   detailDialog.showModal();
+});
+el('carousel-prev')?.addEventListener('click', () => scrollCarouselTo(carouselIndex - 1));
+el('carousel-next')?.addEventListener('click', () => scrollCarouselTo(carouselIndex + 1));
+el('carousel-dots')?.addEventListener('click', (event) => {
+  const dot = event.target.closest('[data-slide]');
+  if (dot) scrollCarouselTo(Number(dot.dataset.slide));
+});
+el('video-grid')?.addEventListener('click', (event) => {
+  const poster = event.target.closest('.video-poster');
+  if (!poster) return;
+  const frame = poster.closest('.video-frame');
+  const id = frame?.dataset.videoId;
+  const title = frame?.dataset.videoTitle || 'YouTube Video';
+  if (!id) return;
+  frame.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0" title="${title}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>`;
 });
 el('journal').addEventListener('click', (event) => {
   const button = event.target.closest('[data-article]');

@@ -1,12 +1,13 @@
 // Market access near Óvalo Barrantes, from the MTC location table (UTM 18S).
 const origin = { lat: -12.015498, lng: -76.818739 };
-const baseCents = 800;
+const baseCents = 700;
 const includedMeters = 4500;
-const extraCentsPerKm = 125;
+const extraCentsPerKm = 110;
 const radiusMeters = 45000;
 const quoteValidity = 15 * 60 * 1000;
 const paymentRoot = 'https://api.mercadopago.com/v1/orders';
-const shopOrigin = 'https://miaro-cacao.lankypeony64.chatgpt.site';
+const shopOrigin = 'https://miaro-cacao.alfredbazan6.workers.dev';
+const merchantEmail = 'alfredbaza6@gmail.com';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 class CheckoutError extends Error {
@@ -62,12 +63,14 @@ async function deliveryQuote(db, body) {
   const id = crypto.randomUUID();
   const cents = priceDelivery(meters);
   const expires = Date.now() + quoteValidity;
-  await db.batch([
-    db.prepare('DELETE FROM delivery_quotes WHERE expires <= ?').bind(Date.now()),
-    db.prepare('INSERT INTO delivery_quotes (id, lat, lng, meters, cents, expires) VALUES (?, ?, ?, ?, ?, ?)')
-      .bind(id, lat, lng, meters, cents, expires)
-  ]);
-  return { id, meters, cents, expires };
+  if (db) {
+    await db.batch([
+      db.prepare('DELETE FROM delivery_quotes WHERE expires <= ?').bind(Date.now()),
+      db.prepare('INSERT INTO delivery_quotes (id, lat, lng, meters, cents, expires) VALUES (?, ?, ?, ?, ?, ?)')
+        .bind(id, lat, lng, meters, cents, expires)
+    ]);
+  }
+  return { id, meters, cents, expires, validFor: Math.max(0, expires - Date.now()) };
 }
 
 function itemsFrom(input) {
@@ -90,6 +93,10 @@ function detailsFrom(input) {
     if (!value || value.length > limit) fail('bad_details', 400);
     data[key] = value;
   }
+  const deliveryDate = typeof input?.deliveryDate === 'string' ? input.deliveryDate.trim() : '';
+  const deliveryTime = typeof input?.deliveryTime === 'string' ? input.deliveryTime.trim() : '';
+  if (deliveryDate && /^\d{4}-\d{2}-\d{2}$/.test(deliveryDate)) data.deliveryDate = deliveryDate;
+  if (deliveryTime && /^\d{2}:\d{2}$/.test(deliveryTime)) data.deliveryTime = deliveryTime;
   if (!/^[+()\d .-]+$/.test(data.phone) || !/^\d{8,15}$/.test(data.phone.replace(/\D/g, ''))
       || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(data.email)) fail('bad_details', 400);
   return data;
@@ -156,6 +163,68 @@ async function newOrder(env, body, host) {
   return { url: order.checkout_url, total: row.total };
 }
 
+async function sendEmail(env, to, subject, text) {
+  if (!env.RESEND_API_KEY) return;
+  const from = env.EMAIL_FROM || 'Miaro Cacao <onboarding@resend.dev>';
+  await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + env.RESEND_API_KEY },
+    body: JSON.stringify({ from, to: [to], subject, text }),
+    signal: AbortSignal.timeout(8000)
+  });
+}
+
+async function notifyOrderPaid(env, row) {
+  try {
+    const details = JSON.parse(row.details);
+    const items = JSON.parse(row.items);
+    const itemLines = items.map((i) => `• ${i.quantity} × ${i.title} (${i.grams} g) — S/ ${peso(i.cents * i.quantity)}`).join('\n');
+    const scheduleLine = details.deliveryDate
+      ? `Fecha y hora elegida: ${details.deliveryDate}${details.deliveryTime ? ' · ' + details.deliveryTime + ' (Lima)' : ''}`
+      : 'Fecha y hora: Por coordinar';
+    const mapLine = details.lat && details.lng ? `Ubicación en mapa: https://www.google.com/maps?q=${details.lat},${details.lng}` : '';
+    const adminBody = [
+      `Nuevo pedido pagado: ${row.reference}`,
+      '',
+      itemLines,
+      '',
+      `Envío: S/ ${peso(row.shipping)}`,
+      `Total pagado: S/ ${peso(row.total)}`,
+      '',
+      `Cliente: ${details.name}`,
+      `Teléfono: ${details.phone}`,
+      `Correo: ${details.email}`,
+      `Dirección: ${details.address}, ${details.district}`,
+      `Referencia: ${details.reference}`,
+      scheduleLine,
+      mapLine
+    ].filter(Boolean).join('\n');
+
+    const customerBody = [
+      `¡Hola ${details.name}!`,
+      '',
+      `Hemos recibido tu pago para el pedido ${row.reference} en Miaro Cacao.`,
+      '',
+      'Resumen de tu pedido:',
+      itemLines,
+      `Envío: S/ ${peso(row.shipping)}`,
+      `Total pagado: S/ ${peso(row.total)}`,
+      '',
+      `Dirección de entrega: ${details.address}, ${details.district}`,
+      scheduleLine,
+      '',
+      'Gracias por elegir Miaro · Cacao artesanal de Chanchamayo.'
+    ].join('\n');
+
+    await Promise.allSettled([
+      sendEmail(env, env.MERCHANT_EMAIL || merchantEmail, `Nuevo pedido pagado · ${row.reference}`, adminBody),
+      sendEmail(env, details.email, `Confirmación de tu pedido Miaro · ${row.reference}`, customerBody)
+    ]);
+  } catch (err) {
+    console.error('Email notification error', err?.name);
+  }
+}
+
 async function syncReceipt(env, row) {
   if (!row.provider_id || !env.MP_ACCESS_TOKEN) return row;
   const order = await mp(env, '/' + encodeURIComponent(row.provider_id));
@@ -168,6 +237,9 @@ async function syncReceipt(env, row) {
   const updated = Date.parse(order.last_updated_date);
   const paidOn = state === 'paid' ? row.paid_on ?? limaClock(Number.isFinite(updated) && updated <= Date.now() ? new Date(updated) : new Date()).date : null;
   await env.DB.prepare('UPDATE checkout_orders SET state = ?, paid_on = ? WHERE id = ?').bind(state, paidOn, row.id).run();
+  if (state === 'paid' && row.state !== 'paid') {
+    await notifyOrderPaid(env, { ...row, state, paid_on: paidOn });
+  }
   return { ...row, state, paid_on: paidOn };
 }
 
@@ -184,15 +256,18 @@ async function receipt(env, body) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (!url.pathname.startsWith('/api/')) return asset(url.pathname);
+    if (!url.pathname.startsWith('/api/')) {
+      if (env.ASSETS) return env.ASSETS.fetch(request);
+      return asset(url.pathname);
+    }
     try {
       if (request.method === 'GET' && url.pathname === '/api/shop') return json({ payments: Boolean(env.DB && env.MP_ACCESS_TOKEN) });
       if (request.method !== 'POST') return json({ error: 'not_found' }, 404);
       const caller = request.headers.get('origin');
       if (caller && caller !== url.origin && caller !== (env.SHOP_ORIGIN ?? shopOrigin)) fail('bad_request', 403);
-      if (!env.DB) fail('service_unavailable', 503);
       const data = await payload(request);
       if (url.pathname === '/api/quote') return json(await deliveryQuote(env.DB, data));
+      if (!env.DB) fail('service_unavailable', 503);
       if (url.pathname === '/api/order') return json(await newOrder(env, data, env.SHOP_ORIGIN ?? shopOrigin));
       if (url.pathname === '/api/receipt') return json(await receipt(env, data));
       return json({ error: 'not_found' }, 404);

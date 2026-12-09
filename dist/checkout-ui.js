@@ -1,17 +1,109 @@
 let shippingQuote;
 let gatewayEnabled = false;
 let deliveryMap;
+let deliveryPin;
+let mapTimer;
 let quoteTimer;
-let mapRevision = 0;
+let quoteRequest;
+let mapStatus;
 let receiptData;
 let receiptTimer;
 let receiptAttempts = 0;
 let paymentAttempt;
+let lastCenteredDistrict = '';
 const receiptKey = new URLSearchParams(location.search).get('receipt');
 
-async function api(path, body) {
+const deliveryOrigin = { lat: -12.015498, lng: -76.818739 };
+const deliveryBaseCents = 700;
+const deliveryIncludedMeters = 4500;
+const deliveryExtraCentsPerKm = 110;
+const deliveryRadiusMeters = 45000;
+const deliveryQuoteValidity = 15 * 60 * 1000;
+
+const limaDistricts = {
+  'ate': [-12.0265, -76.9182],
+  'huaycan': [-12.0155, -76.8187],
+  'barranco': [-12.1491, -77.0218],
+  'brena': [-12.0574, -77.0531],
+  'callao': [-12.0566, -77.1181],
+  'bellavista': [-12.0631, -77.1135],
+  'la perla': [-12.0717, -77.1211],
+  'la punta': [-12.0715, -77.1628],
+  'cercado de lima': [-12.0464, -77.0428],
+  'lima': [-12.0464, -77.0428],
+  'chaclacayo': [-11.9765, -76.7689],
+  'chorrillos': [-12.1746, -77.0151],
+  'cieneguilla': [-12.1133, -76.8169],
+  'comas': [-11.9367, -77.0469],
+  'el agustino': [-12.0419, -77.0003],
+  'independencia': [-11.9922, -77.0561],
+  'jesus maria': [-12.0736, -77.0486],
+  'la molina': [-12.0835, -76.9422],
+  'la victoria': [-12.0686, -77.0197],
+  'lince': [-12.0842, -77.0342],
+  'los olivos': [-11.9750, -77.0714],
+  'lurigancho': [-11.9361, -76.6975],
+  'chosica': [-11.9431, -76.7094],
+  'lurin': [-12.2739, -76.8689],
+  'magdalena': [-12.0908, -77.0706],
+  'magdalena del mar': [-12.0908, -77.0706],
+  'miraflores': [-12.1191, -77.0290],
+  'pachacamac': [-12.2292, -76.8594],
+  'pueblo libre': [-12.0772, -77.0631],
+  'rimac': [-12.0258, -77.0314],
+  'san borja': [-12.0972, -76.9994],
+  'san isidro': [-12.0977, -77.0365],
+  'san juan de lurigancho': [-11.9908, -76.9986],
+  'sjl': [-11.9908, -76.9986],
+  'san juan de miraflores': [-12.1628, -76.9636],
+  'sjm': [-12.1628, -76.9636],
+  'san luis': [-12.0744, -76.9964],
+  'san martin de porres': [-12.0056, -77.0819],
+  'smp': [-12.0056, -77.0819],
+  'san miguel': [-12.0775, -77.0928],
+  'santa anita': [-12.0442, -76.9711],
+  'santiago de surco': [-12.1356, -76.9922],
+  'surco': [-12.1356, -76.9922],
+  'surquillo': [-12.1139, -77.0128],
+  'villa el salvador': [-12.2128, -76.9392],
+  'ves': [-12.2128, -76.9392],
+  'villa maria del triunfo': [-12.1622, -76.9436],
+  'vmt': [-12.1622, -76.9436]
+};
+
+function normalizeDistrict(text) {
+  return String(text ?? '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+function districtCoords(district) {
+  const key = normalizeDistrict(district);
+  if (!key) return null;
+  if (limaDistricts[key]) return limaDistricts[key];
+  for (const [name, coords] of Object.entries(limaDistricts)) {
+    if (key.includes(name) || name.includes(key)) return coords;
+  }
+  return null;
+}
+
+function linearMeters(a, b) {
+  const radians = Math.PI / 180;
+  const h = Math.sin((b.lat - a.lat) * radians / 2) ** 2
+    + Math.cos(a.lat * radians) * Math.cos(b.lat * radians) * Math.sin((b.lng - a.lng) * radians / 2) ** 2;
+  return 12742000 * Math.asin(Math.sqrt(h));
+}
+
+function calculateLocalQuote(point) {
+  if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng)) throw new Error('bad_pin');
+  if (point.lat < -12.46 || point.lat > -11.62 || point.lng < -77.22 || point.lng > -76.55) throw new Error('out_of_area');
+  const meters = Math.round(linearMeters(deliveryOrigin, point));
+  if (meters > deliveryRadiusMeters) throw new Error('out_of_area');
+  const cents = deliveryBaseCents + Math.round(Math.max(0, meters - deliveryIncludedMeters) * deliveryExtraCentsPerKm / 1000);
+  return { id: null, meters, cents, validFor: deliveryQuoteValidity, local: true };
+}
+
+async function api(path, body, signal) {
   const response = await fetch('/api/' + path, body === undefined ? { cache: 'no-store' } : {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal
   });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error);
@@ -22,8 +114,11 @@ function renderPaymentOptions() {
   const lima = shippingMethod() === 'lima';
   el('submit-checkout').textContent = word(lima && gatewayEnabled ? 'payOnline' : 'reviewOrder');
   el('payment-note').textContent = word(lima ? gatewayEnabled ? 'gatewayReady' : 'gatewayUnavailable' : 'provinceNotice');
-  if (deliveryMap && lima && !el('map-picker').hidden) requestAnimationFrame(() => deliveryMap.invalidateSize());
-  if (shippingQuote && shippingQuote.expires > Date.now()) showQuote();
+  el('delivery-map').setAttribute('aria-label', word('mapAlt'));
+  if (deliveryPin) deliveryPin.getElement()?.setAttribute('aria-label', word('pinAlt'));
+  syncDeliveryMap();
+  if (quoteCents() !== null) showQuote();
+  else if (mapStatus) setMapStatus(mapStatus);
 }
 
 function showQuote() {
@@ -31,62 +126,134 @@ function showQuote() {
   el('map-status').textContent = word('estimatedDelivery') + ' ' + money(shippingQuote.cents) + ' · ' + km + ' km ' + word('straightLine');
 }
 
-function resetQuote() {
-  mapRevision += 1;
+function setMapStatus(key) {
+  mapStatus = key;
+  el('map-status').textContent = key ? word(key) : '';
+}
+
+function resetQuote(status) {
+  quoteRequest?.abort();
+  quoteRequest = undefined;
   clearTimeout(quoteTimer);
-  if (shippingQuote) el('map-status').textContent = word('pinAgain');
   shippingQuote = undefined;
   paymentAttempt = undefined;
+  setMapStatus(status);
   renderTotals();
 }
 
-function validateMapAddress() {
-  for (const input of [el('district'), el('address'), checkoutForm.elements.reference]) {
-    input.setCustomValidity(input.value.trim() ? '' : word('requiredError'));
-    if (!input.reportValidity()) return false;
+function mapAddressReady() {
+  return !checkout.hidden && shippingMethod() === 'lima' && !el('lima-panel').hidden
+    && Boolean(el('district').value.trim() && el('address').value.trim());
+}
+
+function syncDeliveryMap(delay = 0) {
+  clearTimeout(mapTimer);
+  if (!mapAddressReady()) {
+    el('map-picker').hidden = true;
+    return;
   }
-  return true;
+  if (delay && el('map-picker').hidden) mapTimer = setTimeout(openDeliveryMap, delay);
+  else openDeliveryMap();
+}
+
+function deliveryAddressChanged(delay) {
+  const hadPin = Boolean(deliveryPin);
+  deliveryPin?.remove();
+  deliveryPin = undefined;
+  resetQuote(hadPin && mapAddressReady() ? 'pinAgain' : undefined);
+  syncDeliveryMap(delay);
 }
 
 function openDeliveryMap() {
-  if (!validateMapAddress()) return;
+  if (!mapAddressReady()) return;
   if (!window.L) {
-    el('map-status').textContent = word('mapUnavailable');
+    setMapStatus('mapUnavailable');
     return;
   }
-  el('map-picker').hidden = false;
+  const picker = el('map-picker');
+  const wasHidden = picker.hidden;
+  picker.hidden = false;
+  const districtValue = normalizeDistrict(el('district').value);
+  const targetCoords = districtCoords(districtValue);
   if (deliveryMap) {
-    deliveryMap.invalidateSize();
+    setTimeout(() => {
+      deliveryMap.invalidateSize({ pan: false });
+      if (!deliveryPin && targetCoords && districtValue !== lastCenteredDistrict) {
+        lastCenteredDistrict = districtValue;
+        deliveryMap.setView(targetCoords, 15, { animate: true });
+      }
+    }, 80);
+    if (wasHidden) picker.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     return;
   }
-  deliveryMap = L.map('delivery-map', { scrollWheelZoom: false, minZoom: 10, maxZoom: 19,
-    maxBounds: [[-12.52, -77.28], [-11.54, -76.48]] }).setView([-12.015498, -76.818739], 13);
+  const initialCenter = targetCoords ?? [deliveryOrigin.lat, deliveryOrigin.lng];
+  const initialZoom = targetCoords ? 15 : 13;
+  lastCenteredDistrict = targetCoords ? districtValue : '';
+  deliveryMap = L.map('delivery-map', {
+    scrollWheelZoom: true,
+    touchZoom: true,
+    doubleClickZoom: true,
+    boxZoom: true,
+    dragging: true,
+    zoomSnap: 0.5,
+    zoomDelta: 0.5,
+    wheelPxPerZoomLevel: 80,
+    wheelDebounceTime: 30,
+    minZoom: 10,
+    maxZoom: 19,
+    maxBounds: [[-12.52, -77.28], [-11.54, -76.48]]
+  }).setView(initialCenter, initialZoom);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
   }).addTo(deliveryMap);
-  deliveryMap.on('movestart', resetQuote);
-  el('delivery-map').focus({ preventScroll: true });
+  deliveryMap.on('click', ({ latlng }) => placePin(latlng));
+  setTimeout(() => deliveryMap.invalidateSize({ pan: false }), 120);
+  if (wasHidden) picker.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
-async function confirmPin() {
-  if (!deliveryMap || !validateMapAddress()) return;
-  resetQuote();
-  const revision = mapRevision;
-  const center = deliveryMap.getCenter();
-  const point = { lat: Number(center.lat.toFixed(6)), lng: Number(center.lng.toFixed(6)) };
-  el('confirm-pin').disabled = true;
-  el('map-status').textContent = word('calculating');
+function placePin(location) {
+  if (!mapAddressReady() || el('submit-checkout').disabled) return;
+  if (deliveryPin) deliveryPin.setLatLng(location);
+  else {
+    deliveryPin = L.marker(location, {
+      draggable: true, autoPan: true, title: word('pinAlt'),
+      icon: L.divIcon({ className: 'map-pin', iconSize: [26, 28], iconAnchor: [13, 28] })
+    }).addTo(deliveryMap);
+    deliveryPin.getElement()?.setAttribute('aria-label', word('pinAlt'));
+    deliveryPin.on('dragstart', () => resetQuote());
+    deliveryPin.on('dragend', () => calculateDelivery(deliveryPin.getLatLng()));
+    deliveryPin.on('click', () => {
+      if (!quoteRequest && quoteCents() === null) calculateDelivery(deliveryPin.getLatLng());
+    });
+  }
+  calculateDelivery(location);
+}
+
+async function calculateDelivery(location) {
+  resetQuote('calculating');
+  const controller = new AbortController();
+  quoteRequest = controller;
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  const point = { lat: Number(location.lat.toFixed(6)), lng: Number(location.lng.toFixed(6)) };
   try {
-    const quote = await api('quote', point);
-    if (revision !== mapRevision) return;
-    shippingQuote = { ...quote, ...point };
-    quoteTimer = setTimeout(resetQuote, Math.max(0, quote.expires - Date.now()));
+    let quote;
+    try {
+      quote = await api('quote', point, controller.signal);
+    } catch (apiError) {
+      if (apiError.message === 'out_of_area') throw apiError;
+      quote = calculateLocalQuote(point);
+    }
+    if (quoteRequest !== controller) return;
+    if (!(quote.validFor > 0)) throw new Error('quote_expired');
+    shippingQuote = { ...quote, ...point, validUntil: performance.now() + quote.validFor };
+    quoteTimer = setTimeout(() => resetQuote('pinAgain'), quote.validFor);
     showQuote();
     renderTotals();
   } catch (error) {
-    if (revision === mapRevision) el('map-status').textContent = word(error.message === 'out_of_area' ? 'outOfArea' : 'quoteUnavailable');
+    if (quoteRequest === controller) setMapStatus(error.message === 'out_of_area' ? 'outOfArea' : 'quoteUnavailable');
   } finally {
-    el('confirm-pin').disabled = false;
+    clearTimeout(timeout);
+    if (quoteRequest === controller) quoteRequest = undefined;
   }
 }
 
@@ -105,7 +272,7 @@ async function startPayment() {
     const result = await api('order', { ...requestData, key: paymentAttempt.key });
     location.assign(result.url);
   } catch (error) {
-    if (error.message === 'quote_expired') resetQuote();
+    if (error.message === 'quote_expired') resetQuote('pinAgain');
     el('payment-status').textContent = word(error.message === 'quote_expired' ? 'pinAgain' : 'payUnavailable');
     button.disabled = false;
   }
@@ -148,13 +315,22 @@ async function readReceipt() {
 }
 
 async function configurePayments() {
-  el('open-map').addEventListener('click', openDeliveryMap);
-  el('confirm-pin').addEventListener('click', confirmPin);
+  el('confirm-pin').addEventListener('click', () => placePin(deliveryMap.getCenter()));
   el('use-location').addEventListener('click', () => {
-    if (!navigator.geolocation) return;
+    if (!navigator.geolocation) {
+      setMapStatus('locationUnavailable');
+      return;
+    }
+    const address = [el('district').value, el('address').value].join('\n');
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => deliveryMap.setView([coords.latitude, coords.longitude], 17),
-      () => { el('map-status').textContent = word('locationUnavailable'); }, { timeout: 8000, maximumAge: 0 }
+      ({ coords }) => {
+        if (!mapAddressReady() || address !== [el('district').value, el('address').value].join('\n')) return;
+        const point = L.latLng(coords.latitude, coords.longitude);
+        deliveryMap.setView(point, 17);
+        placePin(point);
+      },
+      () => { if (mapAddressReady() && !shippingQuote && !quoteRequest) setMapStatus('locationUnavailable'); },
+      { timeout: 8000, maximumAge: 0 }
     );
   });
   el('refresh-receipt').addEventListener('click', readReceipt);
