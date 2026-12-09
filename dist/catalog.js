@@ -14,8 +14,8 @@ const products = [
   {
     id: 'pasta',
     variants: [[100, 800], [200, 1400]],
-    es: ['Pasta de cacao 100 %', 'Cacao molido para derretir o mezclar.', 'Derrite la pasta a fuego bajo para preparar chocolate caliente. También puedes incorporarla a mezclas de repostería.'],
-    en: ['100% cacao paste', 'Ground cacao to melt or mix into recipes.', 'Melt the paste over low heat for hot chocolate. It also works in baking mixtures.']
+    es: ['Pasta de cacao 100 %', 'Cacao molido en táper, listo para derretir.', 'Derrite la pasta a fuego bajo para preparar chocolate caliente. También puedes incorporarla a mezclas de repostería.'],
+    en: ['100% cacao paste', 'Ground cacao in a tub, ready to melt.', 'Melt the paste over low heat for hot chocolate. It also works in baking mixtures.']
   },
   {
     id: 'cascarilla',
@@ -50,11 +50,11 @@ const faq = {
   es: [
     ['¿Cuál es la diferencia entre el cacao pelado y el sin pelar?', 'El cacao pelado ya tiene la cáscara retirada. El sin pelar conserva la cubierta, que puedes separar para una infusión.'],
     ['¿Qué formato puedo usar para chocolate caliente?', 'La pasta se derrite en leche o bebida vegetal y da cuerpo a la taza. El cacao en polvo también funciona y se puede mezclar primero con un poco de líquido tibio.'],
-    ['¿Cómo pago y coordino mi entrega?', 'Revisa tu carrito y envía el pedido a Miaro por WhatsApp. Te confirmaremos el importe y los datos de pago por Yape o Plin. En Lima, cuando confirmemos el pago, recibirás el enlace para solicitar una entrega desde el día siguiente. Para provincias coordinamos el envío por Shalom.']
+    ['¿Cómo pago y coordino mi entrega?', 'En Lima, marca tu dirección en el mapa para ver el costo de envío y las opciones de pago. Puedes solicitar la entrega desde el día siguiente a la confirmación del pago. Para provincias coordinamos el envío por Shalom.']
   ],
   en: [
     ['What is the difference between peeled and unpeeled cacao?', 'Peeled cacao has had its husk removed. Unpeeled beans keep their husks, which you can separate and steep.'],
     ['Which format works for hot chocolate?', 'Cacao paste melts in milk or plant-based drinks and makes a fuller-bodied cup. Cacao powder also works, especially if you mix it with a splash of warm liquid first.'],
-    ['How do I pay and arrange delivery?', 'Review your cart and send the order to Miaro on WhatsApp. We will confirm the amount and the Yape or Plin payment details. For Lima, once we confirm payment, you will receive a link to request delivery from the next day. Orders outside Lima ship with Shalom.']
+    ['How do I pay and arrange delivery?', 'In Lima, mark your address on the map to see the delivery fee and payment options. You can request delivery from the day after payment is confirmed. Orders outside Lima ship with Shalom.']
   ]
 };

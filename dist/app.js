@@ -7,7 +7,6 @@ const reviewDialog = el('review-dialog');
 const checkout = el('pedido');
 const checkoutForm = el('checkout-form');
 const scheduleForm = el('schedule-form');
-const quoteInput = el('quote');
 const phoneInput = el('phone');
 const navigation = el('navigation');
 const menuToggle = document.querySelector('.nav-toggle');
@@ -67,9 +66,10 @@ function changeCart(id, nextCount) {
 }
 
 function bag(product, decorative = true) {
-  return `<span class="pack-shot">
-    <img class="bag" src="assets/bolsa-${product.id}.webp" width="623" height="623" alt="${decorative ? '' : product[language][0]}" loading="lazy">
-    <img class="sticker" src="assets/etiqueta-${product.id}.webp" width="560" height="560" alt="" loading="lazy">
+  const tub = product.id === 'pasta';
+  return `<span class="pack-shot${tub ? ' tub-shot' : ''}">
+    <img class="bag" src="assets/${tub ? 'taper-pasta' : 'bolsa-' + product.id}.webp" width="623" height="623" alt="${decorative ? '' : (tub ? word('tub') + ' · ' : '') + product[language][0]}" loading="lazy">
+    <span class="sticker"><img src="assets/arte-${product.id}.webp" width="680" height="680" alt="" loading="lazy"></span>
   </span>`;
 }
 
@@ -160,8 +160,7 @@ function shippingMethod() {
 }
 
 function quoteCents() {
-  return shippingMethod() === 'lima' && quoteInput.value !== '' && quoteInput.validity.valid
-    ? Math.round(quoteInput.valueAsNumber * 100) : null;
+  return shippingMethod() === 'lima' && shippingQuote?.expires > Date.now() ? shippingQuote.cents : null;
 }
 
 function renderTotals() {
@@ -175,9 +174,9 @@ function renderMethod() {
   const isLima = shippingMethod() === 'lima';
   el('lima-panel').hidden = !isLima;
   el('provinces-panel').hidden = isLima;
-  quoteInput.disabled = !isLima;
   el('district-caption').textContent = word(isLima ? 'district' : 'region');
   el('next-day').textContent = word('todayExample') + dateLabel(nextDate(limaClock().date)) + '.';
+  renderPaymentOptions();
   renderTotals();
 }
 
@@ -200,6 +199,7 @@ function renderLanguage() {
   renderMethod();
   if (verifiedDelivery) renderSchedule();
   else if (!el('schedule-error').hidden) el('schedule-error').textContent = word('scheduleBad');
+  if (receiptData) renderReceipt(receiptData);
 }
 
 function toggleMenu(open) {
@@ -235,10 +235,6 @@ function orderCode() {
     (byte) => byte.toString(16).padStart(2, '0')).join('').toUpperCase();
 }
 
-function route(district, address) {
-  return word('from') + ': ' + shop.pickup + '\n' + word('to') + ': ' + address + ', ' + district + ', Lima\n' + word('vehicle');
-}
-
 function prepareReview() {
   const inputs = new FormData(checkoutForm);
   const value = (key) => String(inputs.get(key) ?? '').trim();
@@ -246,7 +242,7 @@ function prepareReview() {
   const shipping = quoteCents();
   const district = value('district');
   const address = value('address');
-  const snapshot = JSON.stringify([[...cart].sort(), shippingMethod(), shipping, ...Array.from(inputs.values())]);
+  const snapshot = JSON.stringify([[...cart].sort(), shippingMethod(), shippingQuote?.id, ...Array.from(inputs.values())]);
   if (currentDraft?.snapshot !== snapshot) currentDraft = { snapshot, order: orderCode() };
   const lines = [...cart].map(([id, qty]) => {
     const { product, grams, cents } = variants.get(id);
@@ -260,7 +256,7 @@ function prepareReview() {
     word(isLima ? 'lima' : 'provinces'),
     word('recipient') + ': ' + value('name'), word('phone') + ': ' + value('phone'), word('email') + ': ' + value('email'),
     word('address') + ': ' + address + ', ' + district, word('reference') + ': ' + value('reference'),
-    ...(isLima ? ['', route(district, address)] : []), '', word('pay')
+    ...(isLima && shipping !== null ? [word('pinLink') + ': https://www.google.com/maps?q=' + shippingQuote.lat + ',' + shippingQuote.lng] : []), '', word('pay')
   ].join('\n');
   el('handoff-note').textContent = word(isLima ? 'noteLima' : 'noteProvinces');
   const handoff = el('whatsapp');
@@ -293,6 +289,7 @@ async function openDeliveryLink() {
   const section = el('entrega-confirmada');
   const hash = location.hash;
   if (!hash.startsWith('#entrega=')) {
+    if (receiptData?.state === 'paid') return;
     section.hidden = true;
     verifiedDelivery = undefined;
     return;
@@ -372,30 +369,26 @@ cartItems.addEventListener('click', (event) => {
   (focus && !focus.disabled ? focus : controls[0] ?? cartDialog.querySelector('.drawer-header button')).focus();
 });
 checkoutForm.addEventListener('change', (event) => {
-  if (event.target.name === 'delivery') renderMethod();
+  if (event.target.name === 'delivery') {
+    resetQuote();
+    renderMethod();
+  }
 });
 checkoutForm.addEventListener('input', (event) => {
   event.target.setCustomValidity?.('');
-  if (event.target === quoteInput) renderTotals();
+  if (['address', 'district', 'reference'].includes(event.target.name)) resetQuote();
 });
-checkoutForm.addEventListener('submit', (event) => {
+checkoutForm.addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (cart.size && validateInputs()) prepareReview();
-});
-el('copy-route').addEventListener('click', async () => {
-  const address = el('address');
-  const district = el('district');
-  for (const field of [district, address]) {
-    field.setCustomValidity(field.value.trim() ? '' : word('requiredError'));
-    if (!field.reportValidity()) return;
+  if (!cart.size || !validateInputs()) return;
+  if (shippingMethod() === 'lima' && quoteCents() === null) {
+    openDeliveryMap();
+    el('map-status').textContent = word('pinRequired');
+    el('map-picker').scrollIntoView({ block: 'nearest' });
+    return;
   }
-  const message = route(district.value.trim(), address.value.trim());
-  try {
-    await navigator.clipboard.writeText(message);
-    el('route-status').textContent = word('routeCopied');
-  } catch {
-    el('route-status').textContent = word('copyFailed') + ' ' + message;
-  }
+  if (shippingMethod() === 'lima' && gatewayEnabled) await startPayment();
+  else prepareReview();
 });
 el('copy-order').addEventListener('click', async () => {
   const message = el('order-message');
@@ -439,8 +432,12 @@ scheduleForm.addEventListener('submit', (event) => {
     word('slotMessage') + ' ' + verifiedDelivery.order + '.',
     word('slotDate') + ': ' + dateLabel(date),
     word('slotTime') + ': ' + time + ' (Lima)'
-  ].join('\n');
-  window.open(whatsApp(message), '_blank', 'noopener,noreferrer');
+  ];
+  const delivery = receiptData?.state === 'paid' && receiptData.order === verifiedDelivery.order ? receiptData.delivery : null;
+  if (delivery) message.push('', word('recipient') + ': ' + delivery.name, word('phone') + ': ' + delivery.phone,
+    word('address') + ': ' + delivery.address + ', ' + delivery.district, word('reference') + ': ' + delivery.reference,
+    word('pinLink') + ': https://www.google.com/maps?q=' + delivery.lat + ',' + delivery.lng);
+  window.open(whatsApp(message.join('\n')), '_blank', 'noopener,noreferrer');
 });
 el('delivery-time').addEventListener('change', (event) => event.target.setCustomValidity(''));
 el('delivery-date').addEventListener('change', () => el('delivery-time').setCustomValidity(''));
@@ -454,3 +451,4 @@ window.addEventListener('storage', (event) => {
 
 renderLanguage();
 openDeliveryLink();
+configurePayments();
