@@ -243,9 +243,13 @@ function quoteCents() {
 
 function renderTotals() {
   const shipping = quoteCents();
-  el('subtotal').textContent = money(subtotal());
+  const sub = subtotal();
+  el('subtotal').textContent = money(sub);
   el('shipping').textContent = shipping === null ? word('pending') : money(shipping);
-  el('total').textContent = shipping === null ? money(subtotal()) + ' + ' + (language === 'es' ? 'envío' : 'delivery') : money(subtotal() + shipping);
+  const totalText = shipping === null ? money(sub) + ' + ' + (language === 'es' ? 'envío' : 'delivery') : money(sub + shipping);
+  el('total').textContent = totalText;
+  const yapeAmt = el('yape-amount');
+  if (yapeAmt) yapeAmt.textContent = shipping === null ? money(sub) : money(sub + shipping);
 }
 
 function renderDeliveryCalendar() {
@@ -515,8 +519,11 @@ checkoutForm.addEventListener('submit', async (event) => {
     }
     return;
   }
-  if (shippingMethod() === 'lima' && gatewayEnabled && shippingQuote?.id) await startPayment();
-  else prepareReview();
+  await submitYapeOrder();
+});
+el('whatsapp-fallback-btn')?.addEventListener('click', () => {
+  if (!cart.size || !validateInputs()) return;
+  prepareReview();
 });
 el('copy-order').addEventListener('click', async () => {
   const message = el('order-message');

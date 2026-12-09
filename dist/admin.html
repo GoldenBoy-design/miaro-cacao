@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Admin · Seguimiento de Pedidos | Miaro Cacao</title>
+  <link rel="icon" href="assets/favicon-miaro.png" type="image/png">
+  <style>
+    @font-face { font-family: "DM Sans"; src: url("assets/dm-sans.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+    @font-face { font-family: "Bricolage Grotesque"; src: url("assets/bricolage.woff2") format("woff2"); font-weight: 500 800; font-display: swap; }
+    :root {
+      --forest: #13281c; --moss: #244631; --gold: #e8c37a; --paper: #f6f4ee;
+      --white: #ffffff; --ink: #1d241c; --text: #566052; --line: rgba(19,40,28,.12);
+      --yape: #742284; --ok: #1b8a4b; --ship: #1d6fa5; --warn: #b86e00;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "DM Sans", system-ui, sans-serif; background: var(--paper); color: var(--ink); }
+    header { background: var(--forest); color: #fff; padding: 1rem 1.25rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+    header h1 { margin: 0; font-family: "Bricolage Grotesque", serif; font-size: 1.35rem; color: var(--gold); }
+    header a { color: #f5e2b8; text-decoration: none; font-weight: 600; font-size: .9rem; }
+    .wrap { width: min(100% - 2rem, 74rem); margin: 1.5rem auto 3rem; }
+    .login-card { max-width: 24rem; margin: 4rem auto; background: var(--white); border: 1px solid var(--line); border-radius: 1rem; padding: 1.75rem; box-shadow: 0 12px 30px rgba(19,40,28,.08); display: grid; gap: 1rem; }
+    .login-card h2 { margin: 0; font-family: "Bricolage Grotesque", serif; color: var(--forest); }
+    input, select { width: 100%; padding: .65rem .8rem; border: 1px solid rgba(19,40,28,.22); border-radius: .55rem; font: inherit; }
+    button, .btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; padding: .6rem 1rem; border-radius: .55rem; border: 1px solid transparent; font: inherit; font-weight: 700; font-size: .88rem; cursor: pointer; text-decoration: none; }
+    .btn-primary { background: var(--forest); color: #fff; }
+    .btn-primary:hover { background: var(--moss); }
+    .btn-yape { background: var(--yape); color: #fff; }
+    .btn-ship { background: var(--ship); color: #fff; }
+    .btn-ok { background: var(--ok); color: #fff; }
+    .btn-outline { background: var(--white); color: var(--forest); border-color: rgba(19,40,28,.22); }
+    .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .85rem; margin-bottom: 1.25rem; }
+    .kpi { background: var(--white); border: 1px solid var(--line); border-radius: .85rem; padding: 1rem; }
+    .kpi span { display: block; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--text); font-weight: 700; }
+    .kpi strong { display: block; font-family: "Bricolage Grotesque", serif; font-size: 1.75rem; color: var(--forest); margin-top: .2rem; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+    .filters { display: flex; flex-wrap: wrap; gap: .45rem; }
+    .pill { padding: .42rem .85rem; border-radius: 2rem; border: 1px solid var(--line); background: var(--white); color: var(--ink); font-weight: 600; font-size: .84rem; cursor: pointer; }
+    .pill.active { background: var(--forest); color: #fff; border-color: var(--forest); }
+    .orders { display: grid; gap: 1rem; }
+    .order-card { background: var(--white); border: 1px solid var(--line); border-radius: .95rem; padding: 1.2rem; display: grid; gap: .85rem; box-shadow: 0 3px 12px rgba(19,40,28,.04); }
+    .order-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem; border-bottom: 1px solid var(--line); padding-bottom: .7rem; }
+    .order-ref { font-family: "Bricolage Grotesque", serif; font-size: 1.2rem; font-weight: 800; color: var(--forest); }
+    .badge { padding: .28rem .75rem; border-radius: 2rem; font-size: .78rem; font-weight: 700; }
+    .badge.pending_yape { background: #f6e8fa; color: var(--yape); }
+    .badge.verified { background: #fff3dc; color: var(--warn); }
+    .badge.shipped { background: #e3f2fd; color: var(--ship); }
+    .badge.delivered { background: #e5f6ec; color: var(--ok); }
+    .order-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 1rem; font-size: .92rem; }
+    .order-grid p { margin: .25rem 0; }
+    .items-list { margin: .35rem 0; padding-left: 1.1rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: .55rem; padding-top: .65rem; border-top: 1px solid var(--line); }
+    .toast { position: fixed; right: 1rem; bottom: 1rem; background: var(--forest); color: #fff; padding: .75rem 1.1rem; border-radius: .65rem; font-weight: 600; box-shadow: 0 10px 25px rgba(0,0,0,.25); z-index: 50; }
+    [hidden] { display: none !important; }
+    @media (max-width: 820px) { .kpis { grid-template-columns: repeat(2, 1fr); } .order-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🍫 Miaro Admin · Seguimiento de Pedidos</h1>
+    <div style="display:flex;gap:1rem;align-items:center">
+      <a href="/">← Ver tienda</a>
+      <button type="button" class="btn btn-outline" id="logout-btn" hidden>Salir</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <form class="login-card" id="login-form">
+      <h2>Acceso Administrador</h2>
+      <p style="margin:0;color:var(--text);font-size:.92rem">Ingresa tu PIN de administrador para ver pedidos Yape, verificarlos y enviar correos automáticos de envío y entrega.</p>
+      <input type="password" id="pin-input" placeholder="PIN de administrador" required autocomplete="current-password">
+      <button type="submit" class="btn btn-primary">Entrar al Dashboard</button>
+      <p id="login-err" style="margin:0;color:#b83227;font-size:.88rem" hidden></p>
+    </form>
+
+    <section id="dashboard" hidden>
+      <div class="kpis" id="kpis"></div>
+      <div class="toolbar">
+        <div class="filters" id="filters">
+          <button type="button" class="pill active" data-filter="all">Todos</button>
+          <button type="button" class="pill" data-filter="pending_yape">🟣 Yape por verificar</button>
+          <button type="button" class="pill" data-filter="verified">✅ Verificados</button>
+          <button type="button" class="pill" data-filter="shipped">🚚 Enviados</button>
+          <button type="button" class="pill" data-filter="delivered">🎉 Entregados</button>
+        </div>
+        <div style="display:flex;gap:.5rem;align-items:center">
+          <input type="search" id="search-input" placeholder="Buscar pedido o cliente..." style="width:14rem">
+          <button type="button" class="btn btn-outline" id="refresh-btn">↻ Actualizar</button>
+        </div>
+      </div>
+      <div class="orders" id="orders-list"></div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script>
+    const statusLabels = {
+      pending_yape: '🟣 Yape por verificar',
+      verified: '✅ Yape verificado',
+      shipped: '🚚 Enviado / En camino',
+      delivered: '🎉 Recibido / Entregado'
+    };
+    let adminPin = sessionStorage.getItem('miaro_admin_pin') || '';
+    let orders = [];
+    let currentFilter = 'all';
+
+    const el = (id) => document.getElementById(id);
+    const money = (c) => new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' }).format((c || 0) / 100);
+    const fmtDate = (ms) => new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(ms));
+
+    function showToast(msg) {
+      const t = el('toast');
+      t.textContent = msg;
+      t.hidden = false;
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => { t.hidden = true; }, 3800);
+    }
+
+    async function loadOrders() {
+      const res = await fetch('/api/admin/orders', { headers: { 'x-admin-pin': adminPin }, cache: 'no-store' });
+      if (res.status === 401) {
+        sessionStorage.removeItem('miaro_admin_pin');
+        adminPin = '';
+        el('dashboard').hidden = true;
+        el('logout-btn').hidden = true;
+        el('login-form').hidden = false;
+        el('login-err').textContent = 'PIN incorrecto.';
+        el('login-err').hidden = false;
+        return false;
+      }
+      const data = await res.json();
+      orders = data.orders || [];
+      el('login-form').hidden = true;
+      el('dashboard').hidden = false;
+      el('logout-btn').hidden = false;
+      renderAll();
+      return true;
+    }
+
+    function renderAll() {
+      const pending = orders.filter(o => o.status === 'pending_yape').length;
+      const shipped = orders.filter(o => o.status === 'shipped').length;
+      const delivered = orders.filter(o => o.status === 'delivered').length;
+      const totalSales = orders.reduce((s, o) => s + (o.total_cents || 0), 0);
+
+      el('kpis').innerHTML = `
+        <div class="kpi"><span>Total pedidos</span><strong>${orders.length}</strong></div>
+        <div class="kpi"><span>Por verificar</span><strong>${pending}</strong></div>
+        <div class="kpi"><span>En camino</span><strong>${shipped}</strong></div>
+        <div class="kpi"><span>Entregados</span><strong>${delivered}</strong></div>
+        <div class="kpi"><span>Ventas totales</span><strong>${money(totalSales)}</strong></div>
+      `;
+
+      const q = el('search-input').value.trim().toLowerCase();
+      const filtered = orders.filter(o => {
+        if (currentFilter !== 'all' && o.status !== currentFilter) return false;
+        if (q && !`${o.reference} ${o.customer_name} ${o.customer_phone} ${o.district} ${o.yape_code || ''}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      el('orders-list').innerHTML = filtered.length ? filtered.map(o => {
+        const items = JSON.parse(o.items_json || '[]');
+        const mapLink = o.lat && o.lng ? `<a href="https://www.google.com/maps?q=${o.lat},${o.lng}" target="_blank" rel="noopener">📍 Ver pin en Google Maps</a>` : '';
+        const waPhone = String(o.customer_phone || '').replace(/\D/g, '');
+        const waUrl = `https://wa.me/${waPhone.startsWith('51') ? waPhone : '51' + waPhone}?text=${encodeURIComponent('Hola ' + o.customer_name + ', te escribimos de Miaro Cacao por tu pedido ' + o.reference + '.')}`;
+        return `<article class="order-card">
+          <div class="order-top">
+            <div>
+              <span class="order-ref">${o.reference}</span>
+              <span style="margin-left:.6rem;color:var(--text);font-size:.85rem">${fmtDate(o.created_at)}</span>
+            </div>
+            <span class="badge ${o.status}">${statusLabels[o.status] || o.status}</span>
+          </div>
+          <div class="order-grid">
+            <div>
+              <p><strong>Cliente:</strong> ${o.customer_name}</p>
+              <p><strong>Teléfono:</strong> ${o.customer_phone} · <a href="${waUrl}" target="_blank" rel="noopener">WhatsApp</a></p>
+              <p><strong>Correo:</strong> ${o.customer_email}</p>
+              <p><strong>Entrega:</strong> ${o.method === 'lima' ? 'Lima (Delivery)' : 'Provincias (Shalom)'} · ${o.address}, ${o.district}</p>
+              <p><strong>Referencia:</strong> ${o.reference_note} ${mapLink}</p>
+            </div>
+            <div>
+              <p><strong>Productos:</strong></p>
+              <ul class="items-list">${items.map(i => `<li>${i.quantity} × ${i.title} (${i.grams >= 1000 ? i.grams/1000 + ' kg' : i.grams + ' g'}) — ${money(i.cents * i.quantity)}</li>`).join('')}</ul>
+              <p><strong>Subtotal:</strong> ${money(o.subtotal_cents)} · <strong>Envío:</strong> ${money(o.shipping_cents)}</p>
+              <p style="font-size:1.05rem"><strong>Total:</strong> <span style="color:var(--yape)">${money(o.total_cents)}</span></p>
+              <p><strong>Yape Op / Titular:</strong> ${o.yape_code || '<em>No ingresado</em>'}</p>
+            </div>
+          </div>
+          <div class="actions">
+            ${o.status === 'pending_yape' ? `<button type="button" class="btn btn-yape" data-action="verified" data-id="${o.id}">✓ Verificar Yape (enviar correo)</button>` : ''}
+            ${o.status !== 'shipped' && o.status !== 'delivered' ? `<button type="button" class="btn btn-ship" data-action="shipped" data-id="${o.id}">🚚 Marcar Enviado (enviar correo)</button>` : ''}
+            ${o.status !== 'delivered' ? `<button type="button" class="btn btn-ok" data-action="delivered" data-id="${o.id}">🎉 Marcar Recibido (enviar correo)</button>` : ''}
+          </div>
+        </article>`;
+      }).join('') : '<p style="color:var(--text);text-align:center;padding:2rem">No hay pedidos en esta vista todavía.</p>';
+    }
+
+    el('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      el('login-err').hidden = true;
+      adminPin = el('pin-input').value.trim();
+      const ok = await loadOrders();
+      if (ok) sessionStorage.setItem('miaro_admin_pin', adminPin);
+    });
+
+    el('logout-btn').addEventListener('click', () => {
+      sessionStorage.removeItem('miaro_admin_pin');
+      location.reload();
+    });
+
+    el('refresh-btn').addEventListener('click', async () => {
+      await loadOrders();
+      showToast('Pedidos actualizados');
+    });
+
+    el('search-input').addEventListener('input', renderAll);
+
+    el('filters').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-filter]');
+      if (!btn) return;
+      currentFilter = btn.dataset.filter;
+      el('filters').querySelectorAll('.pill').forEach(p => p.classList.toggle('active', p === btn));
+      renderAll();
+    });
+
+    el('orders-list').addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      btn.disabled = true;
+      const { id, action } = btn.dataset;
+      try {
+        const res = await fetch('/api/admin/order-status', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-admin-pin': adminPin },
+          body: JSON.stringify({ id, status: action })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          showToast(data.emailSent ? 'Estado actualizado y correo enviado al cliente ✅' : 'Estado actualizado (revisa configuración de Resend)');
+          await loadOrders();
+        } else {
+          showToast('Error al actualizar estado');
+          btn.disabled = false;
+        }
+      } catch {
+        showToast('Error de conexión');
+        btn.disabled = false;
+      }
+    });
+
+    if (adminPin) loadOrders();
+  </script>
+</body>
+</html>

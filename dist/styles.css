@@ -662,10 +662,82 @@ legend { font-family: var(--display); font-weight: 700; font-size: 1.22rem; colo
   font-size: 1.02rem;
   border-radius: .75rem;
 }
+.checkout-cta-group {
+  display: grid;
+  gap: .65rem;
+}
+.yape-box {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1.15rem;
+  align-items: center;
+  padding: 1rem;
+  border-radius: .85rem;
+  background: linear-gradient(135deg, #fbf7ff 0%, #f4ebfc 100%);
+  border: 1.5px solid rgba(116, 34, 132, 0.25);
+}
+.yape-qr-wrap {
+  width: 10.5rem;
+  border-radius: .75rem;
+  overflow: hidden;
+  box-shadow: 0 6px 18px rgba(116, 34, 132, 0.18);
+  background: #742284;
+}
+.yape-qr-wrap img { width: 100%; height: auto; display: block; }
+.yape-details { display: grid; gap: .5rem; }
+.yape-badge {
+  justify-self: start;
+  font-size: .75rem;
+  font-weight: 700;
+  color: #ffffff;
+  background: #742284;
+  padding: .25rem .7rem;
+  border-radius: 2rem;
+}
+.yape-amount-line { font-size: 1.05rem; color: var(--forest); }
+.yape-amount-line strong { font-size: 1.25rem; color: #742284; }
+.yape-code-label { display: grid; gap: .3rem; font-size: .84rem; font-weight: 650; color: var(--ink); margin-top: .25rem; }
+.yape-success {
+  display: grid;
+  gap: .65rem;
+  padding: 1.15rem;
+  border-radius: .85rem;
+  background: #eaf6ee;
+  border: 1.5px solid #23864a;
+  color: var(--forest);
+}
+.yape-success .success-icon { font-size: 1.8rem; line-height: 1; }
+.yape-success h4 { margin: 0; font-family: var(--display); font-size: 1.25rem; color: #145c30; }
+.yape-success p { margin: 0; font-size: .94rem; line-height: 1.5; }
 .trust-footnote {
   text-align: center;
   font-size: .82rem;
   color: var(--text);
+}
+
+/* Floating WhatsApp Button */
+.whatsapp-float {
+  position: fixed;
+  right: 1.2rem;
+  bottom: 1.2rem;
+  z-index: 35;
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .75rem 1.1rem;
+  border-radius: 3rem;
+  background: #25d366;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: .94rem;
+  text-decoration: none;
+  box-shadow: 0 10px 28px rgba(18, 128, 60, 0.36), 0 0 0 3px rgba(37, 211, 102, 0.2);
+  transition: transform .2s var(--ease), box-shadow .2s ease, background .2s ease;
+}
+.whatsapp-float:hover {
+  background: #1ebe5b;
+  transform: translateY(-2px) scale(1.03);
+  box-shadow: 0 14px 32px rgba(18, 128, 60, 0.45), 0 0 0 5px rgba(37, 211, 102, 0.25);
 }
 .summary-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .4rem; margin-bottom: .9rem; }
 .summary-line { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; padding: .55rem 0; border-top: 1px solid var(--line); font-size: .94rem; }
@@ -953,10 +1025,23 @@ dialog h2 { font-size: clamp(1.75rem, 3.8vw, 2.5rem); }
   #navigation[data-open] { display: grid; gap: .2rem; }
   #navigation a { padding-block: .5rem; }
   .hero-grid, .origin-grid, .checkout-grid, .faq-grid, .export-pillars, .video-grid { grid-template-columns: minmax(0, 1fr); }
-  .hero-grid { padding-block: 1.5rem 2.2rem; gap: 1.5rem; }
-  .hero h1 { font-size: clamp(2.85rem, 11vw, 4.4rem); max-width: 11ch; }
-  .hero-copy > p:not(.origin-label) { margin: .85rem 0 1.35rem; }
-  .hero-photo { border-bottom-right-radius: 2.5rem; }
+  .hero-grid { padding-block: 1.55rem 2rem; gap: 1.2rem; }
+  .hero-carousel { order: -1; border-radius: 1rem; aspect-ratio: 16 / 10; }
+  .hero-slide figcaption { padding: 1.8rem .95rem 1.85rem; font-size: .84rem; }
+  .hero-dots { left: .95rem; bottom: .65rem; }
+  .hero-nav-btn { width: 2.15rem; height: 2.15rem; font-size: 1.2rem; }
+  .hero-copy { padding-block: 0; text-align: left; }
+  .hero .origin-label { font-size: .74rem; padding: .3rem .7rem; }
+  .hero h1 { font-size: clamp(2.05rem, 8.2vw, 2.75rem); max-width: 100%; line-height: 1.04; margin-top: .75rem; }
+  .hero-copy > p:not(.origin-label) { margin: .7rem 0 1.15rem; font-size: .96rem; max-width: 100%; }
+  .hero-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+  .hero .button { width: 100%; min-height: 2.85rem; padding-inline: .75rem; font-size: .88rem; }
+  .holiday-lights span:nth-child(even) { display: none; }
+  .yape-box { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
+  .yape-badge { justify-self: center; }
+  .yape-qr-wrap { width: 12.5rem; }
+  .whatsapp-float { padding: .8rem; right: .95rem; bottom: .95rem; }
+  .whatsapp-float span { display: none; }
   .carousel-slide { flex: 0 0 85%; }
   .origin-copy { grid-row: 1; }
   .order-summary { position: static; grid-row: 1; }

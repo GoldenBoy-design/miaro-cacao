@@ -111,8 +111,14 @@ async function api(path, body, signal) {
 
 function renderPaymentOptions() {
   const lima = shippingMethod() === 'lima';
-  el('submit-checkout').textContent = word(lima && gatewayEnabled ? 'payOnline' : 'reviewOrder');
-  el('payment-note').textContent = word(lima ? gatewayEnabled ? 'gatewayReady' : 'gatewayUnavailable' : 'provinceNotice');
+  el('submit-checkout').textContent = language === 'es'
+    ? 'Ya hice mi Yape · Confirmar pedido'
+    : 'I Paid via Yape · Confirm Order';
+  el('payment-note').textContent = lima
+    ? (language === 'es'
+      ? 'Escanea el código QR, realiza tu Yape y confirma tu pedido. Recibirás tu correo de confirmación y seguimiento.'
+      : 'Scan the QR code, complete your Yape payment, and confirm your order to receive email tracking.')
+    : word('provinceNotice');
   el('delivery-map').setAttribute('aria-label', word('mapAlt'));
   if (deliveryPin) deliveryPin.getElement()?.setAttribute('aria-label', word('pinAlt'));
   syncDeliveryMap();
@@ -253,6 +259,57 @@ async function calculateDelivery(location) {
   } finally {
     clearTimeout(timeout);
     if (quoteRequest === controller) quoteRequest = undefined;
+  }
+}
+
+async function submitYapeOrder() {
+  const button = el('submit-checkout');
+  if (button.disabled) return;
+  button.disabled = true;
+  el('payment-status').textContent = language === 'es' ? 'Registrando tu pedido y verificando Yape…' : 'Registering your order…';
+  const fields = new FormData(checkoutForm);
+  const details = Object.fromEntries(['name', 'phone', 'email', 'district', 'address', 'reference', 'yapeCode'].map((key) =>
+    [key, String(fields.get(key) ?? '').trim()]));
+  const isLima = shippingMethod() === 'lima';
+  const shipping = quoteCents() ?? 0;
+  const payload = {
+    method: shippingMethod(),
+    items: [...cart].sort(),
+    details,
+    shippingCents: isLima ? shipping : 0,
+    lat: isLima && shippingQuote ? shippingQuote.lat : null,
+    lng: isLima && shippingQuote ? shippingQuote.lng : null,
+    lang: language
+  };
+  try {
+    const result = await api('yape-order', payload);
+    el('payment-status').textContent = '';
+    const box = el('yape-success');
+    if (box) {
+      el('yape-success-title').textContent = language === 'es'
+        ? `¡Pedido ${result.reference} registrado con éxito!`
+        : `Order ${result.reference} received!`;
+      el('yape-success-text').textContent = language === 'es'
+        ? `Hemos enviado un correo a ${details.email} y notificamos a Miaro para verificar tu Yape de ${money(result.totalCents)}. También te avisaremos por correo cuando tu pedido sea enviado y entregado.`
+        : `We sent a confirmation email to ${details.email} and notified Miaro to verify your Yape of ${money(result.totalCents)}. You will also receive email updates when shipped and delivered.`;
+      const waMsg = [
+        `Hola Miaro, acabo de registrar mi pedido ${result.reference} con Yape por ${money(result.totalCents)}.`,
+        details.yapeCode ? `Operación / Titular: ${details.yapeCode}` : '',
+        `Nombre: ${details.name}`,
+        `Dirección: ${details.address}, ${details.district}`
+      ].filter(Boolean).join('\n');
+      el('yape-success-wa').href = whatsApp(waMsg);
+      box.hidden = false;
+      box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    cart.clear();
+    try { localStorage.removeItem(storageKey); } catch {}
+    el('cart-count').textContent = '0';
+  } catch (error) {
+    el('payment-status').textContent = language === 'es'
+      ? 'No se pudo registrar el pedido automáticamente. Puedes enviarlo por WhatsApp.'
+      : 'Could not register automatically. You can send your order via WhatsApp.';
+    button.disabled = false;
   }
 }
 
