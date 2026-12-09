@@ -14,9 +14,8 @@ let lastCenteredDistrict = '';
 const receiptKey = new URLSearchParams(location.search).get('receipt');
 
 const deliveryOrigin = { lat: -12.015498, lng: -76.818739 };
-const deliveryBaseCents = 700;
-const deliveryIncludedMeters = 4500;
-const deliveryExtraCentsPerKm = 110;
+const deliveryMinCents = 500;
+const deliveryCentsPerKm = 100;
 const deliveryRadiusMeters = 45000;
 const deliveryQuoteValidity = 15 * 60 * 1000;
 
@@ -97,7 +96,7 @@ function calculateLocalQuote(point) {
   if (point.lat < -12.46 || point.lat > -11.62 || point.lng < -77.22 || point.lng > -76.55) throw new Error('out_of_area');
   const meters = Math.round(linearMeters(deliveryOrigin, point));
   if (meters > deliveryRadiusMeters) throw new Error('out_of_area');
-  const cents = deliveryBaseCents + Math.round(Math.max(0, meters - deliveryIncludedMeters) * deliveryExtraCentsPerKm / 1000);
+  const cents = Math.max(deliveryMinCents, Math.round(meters * deliveryCentsPerKm / 1000));
   return { id: null, meters, cents, validFor: deliveryQuoteValidity, local: true };
 }
 

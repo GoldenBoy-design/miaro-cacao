@@ -1,13 +1,12 @@
 // Market access near Óvalo Barrantes, from the MTC location table (UTM 18S).
 const origin = { lat: -12.015498, lng: -76.818739 };
-const baseCents = 700;
-const includedMeters = 4500;
-const extraCentsPerKm = 110;
+const minCents = 500;
+const centsPerKm = 100;
 const radiusMeters = 45000;
 const quoteValidity = 15 * 60 * 1000;
 const paymentRoot = 'https://api.mercadopago.com/v1/orders';
 const shopOrigin = 'https://miaro-cacao.alfredbazan6.workers.dev';
-const merchantEmail = 'alfredbaza6@gmail.com';
+const merchantEmail = 'alfredbazan6@gmail.com';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 class CheckoutError extends Error {
@@ -51,7 +50,7 @@ function linearMeters(a, b) {
 }
 
 function priceDelivery(meters) {
-  return baseCents + Math.round(Math.max(0, meters - includedMeters) * extraCentsPerKm / 1000);
+  return Math.max(minCents, Math.round(meters * centsPerKm / 1000));
 }
 
 async function deliveryQuote(db, body) {
